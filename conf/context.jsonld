@@ -1069,7 +1069,9 @@
          "@container":"@set",
          "@type": "http://www.opengis.net/ont/geosparql#wktLiteral"
       },
-      "asGeoPoint": "https://schema.org/geo",
+      "geo": "http://schema.org/geo",
+      "lat": "http://schema.org/latitude",
+      "lon": "http://schema.org/longitude",
       "beginningOfPeriod": {
          "@id":"https://d-nb.info/standards/elementset/gnd#beginningOfPeriod",
          "@container":"@set"

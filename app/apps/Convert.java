@@ -316,20 +316,20 @@ public class Convert {
 			if (res.get("hasGeometry") instanceof List) {
 				@SuppressWarnings("unchecked")
 				List<Map<String, Object>> geometries = (List<Map<String, Object>>) res.get("hasGeometry");
-				geometries.forEach(geometry -> addAsGeoPoint(geometry));
+				geometries.forEach(geometry -> addAsGeo(geometry, res));
 			}
 			result = Json.toJson(res);
 		}
 		return Json.stringify(withEntityFacts(id, result));
 	}
 
-	private static void addAsGeoPoint(Map<String, Object> geometry) {
+	private static void addAsGeo(Map<String, Object> geometry, Map<String, Object> res) {
 		@SuppressWarnings("unchecked")
 		List<String> wktList = (List<String>) geometry.get("asWKT");
 		if (wktList != null && !wktList.isEmpty()) {
 			try {
 				Coordinate center = new WKTReader().read(wktList.get(0)).getCentroid().getCoordinate();
-				geometry.put("asGeoPoint", ImmutableMap.of("lat", center.y, "lon", center.x));
+				res.put("geo", ImmutableMap.of("lat", center.y, "lon", center.x));
 			} catch (ParseException e) {
 				Logger.warn("Could not parse WKT geometry: {}", wktList, e);
 			}

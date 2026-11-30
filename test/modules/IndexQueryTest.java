@@ -48,7 +48,7 @@ public class IndexQueryTest extends IndexTest {
 
 	@Test
 	public void testGeoBoundingBoxQuery() {
-		GeoBoundingBoxQueryBuilder centralEurope = QueryBuilders.geoBoundingBoxQuery("hasGeometry.asGeoPoint")
+		GeoBoundingBoxQueryBuilder centralEurope = QueryBuilders.geoBoundingBoxQuery("geo")
 				.setCorners(new GeoPoint(54.5, 5.0), new GeoPoint(47.0, 15.0));
 		SearchResponse response = index.query(centralEurope, "", null, "", 0, 10);
 		Assert.assertEquals(3, response.getHits().getTotalHits());

@@ -104,16 +104,12 @@
 						}
 					}
 				},
+				"geo": {
+					"type": "geo_point"
+				},
 				"type" : {
 					"type": "keyword",
 					"index": true
-				},
-				"hasGeometry": {
-					"properties" : {
-						"asGeoPoint": {
-							"type": "geo_point"
-						}
-					}
 				},
 				"preferredName": {
 					"type": "text",
