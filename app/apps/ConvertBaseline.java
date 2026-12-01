@@ -11,6 +11,12 @@ import java.io.PrintWriter;
 import java.io.Reader;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import org.metafacture.elasticsearch.JsonToElasticsearchBulk;
@@ -31,33 +37,36 @@ public class ConvertBaseline {
 					? Arrays.asList(inFile.listFiles()).stream().map(File::getAbsolutePath).collect(Collectors.toList())
 					: Arrays.asList(inFile.getAbsolutePath());
 			File outFile = new File(args.length == 3 ? args[1] : config("data.jsonlines"));
-			XmlElementSplitter splitter = new XmlElementSplitter();
-			splitter.setElementName("Description");
-			splitter.setTopLevelElement("rdf:RDF");
-			ToAuthorityJson encodeJson = new ToAuthorityJson();
-			JsonToElasticsearchBulk bulk = new JsonToElasticsearchBulk("id", config("index.type"),
-					config("index.prod.name"));
 			File deprecatedFile = new File(args.length == 3 ? args[2] : config("index.delete.baseline"));
 			deprecatedFile.delete();
-			for (String file : input) {
-				FileOpener opener = new FileOpener();
-				File out = outFile.isDirectory() ? new File(outFile, new File(file).getName() + ".jsonl") : outFile;
-				final ObjectWriter<String> writer = new ObjectWriter<>(out.getAbsolutePath());
-				final ObjectExceptionCatcher<Reader> exceptionCatcher = new ObjectExceptionCatcher<Reader>();
-				exceptionCatcher.setLogStackTrace(true);
-				opener//
-						.setReceiver(exceptionCatcher)//
-						.setReceiver(new XmlDecoder())//
-						.setReceiver(splitter)//
-						.setReceiver(encodeJson)//
-						.setReceiver(bulk)//
-						.setReceiver(writer);
-				opener.process(file);
-				opener.closeStream();
-				writer.closeStream();
+			Set<String> deprecated = new CopyOnWriteArraySet<>();
+			List<Exception> failures = new CopyOnWriteArrayList<>();
+			CountDownLatch latch = new CountDownLatch(input.size());
+			ExecutorService pool = Executors.newFixedThreadPool(input.size());
+			try {
+				for (String file : input) {
+					pool.execute(() -> {
+						try {
+							processFile(file, outFile, deprecated);
+						} catch (Exception e) {
+							failures.add(e);
+							e.printStackTrace();
+						} finally {
+							latch.countDown();
+						}
+					});
+				}
+				latch.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			} finally {
+				pool.shutdown();
+			}
+			if (!failures.isEmpty()) {
+				System.err.println(failures.size() + " file(s) failed to be processed, see stack traces above.");
 			}
 			try (PrintWriter pw = new PrintWriter(new FileOutputStream(deprecatedFile, true))) {
-				encodeJson.deprecated.forEach(id -> pw.println(id));
+				deprecated.forEach(id -> pw.println(id));
 			} catch (FileNotFoundException e) {
 				e.printStackTrace();
 			}
@@ -65,6 +74,33 @@ public class ConvertBaseline {
 			System.err.println(
 					"Pass either three arguments, the input (file or directory), the output file, and the file to store deprecated IDs,"
 							+ "or none, for input, output, and deprecated locations specified in application.conf");
+		}
+	}
+
+	private static void processFile(String file, File outFile, Set<String> deprecated) {
+		FileOpener opener = new FileOpener();
+		File out = outFile.isDirectory() ? new File(outFile, new File(file).getName() + ".jsonl") : outFile;
+		XmlElementSplitter splitter = new XmlElementSplitter();
+		splitter.setElementName("Description");
+		splitter.setTopLevelElement("rdf:RDF");
+		ToAuthorityJson encodeJson = new ToAuthorityJson(deprecated);
+		JsonToElasticsearchBulk bulk = new JsonToElasticsearchBulk("id", config("index.type"),
+				config("index.prod.name"));
+		ObjectWriter<String> writer = new ObjectWriter<>(out.getAbsolutePath());
+		ObjectExceptionCatcher<Reader> exceptionCatcher = new ObjectExceptionCatcher<>();
+		exceptionCatcher.setLogStackTrace(true);
+		try {
+			opener//
+					.setReceiver(exceptionCatcher)//
+					.setReceiver(new XmlDecoder())//
+					.setReceiver(splitter)//
+					.setReceiver(encodeJson)//
+					.setReceiver(bulk)//
+					.setReceiver(writer);
+			opener.process(file);
+		} finally {
+			opener.closeStream();
+			writer.closeStream();
 		}
 	}
 }

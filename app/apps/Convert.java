@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.Spliterator;
 import java.util.Spliterators;
 import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -101,7 +102,15 @@ public class Convert {
 	static class ToAuthorityJson extends DefaultStreamPipe<ObjectReceiver<String>> {
 
 		private final XPath xPath = XPathFactory.newInstance().newXPath();
-		Set<String> deprecated = new HashSet<>();
+		final Set<String> deprecated;
+
+		ToAuthorityJson() {
+			this(new CopyOnWriteArraySet<>());
+		}
+
+		ToAuthorityJson(Set<String> deprecated) {
+			this.deprecated = deprecated;
+		}
 
 		@Override
 		public void literal(String name, String value) {
