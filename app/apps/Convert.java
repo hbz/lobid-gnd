@@ -241,7 +241,7 @@ public class Convert {
 							model.createResource(newType)));
 				}
 			} else if (!toRemove.contains(statement) && !p.startsWith(rdfSyntax) && !contextAsString.contains(p)) {
-					Logger.error("Skipping statement, predicate not found in context: {}", statement);
+					Logger.debug("Skipping statement, predicate not found in context: {}", statement);
 					toRemove.add(statement);
 			}
 		});

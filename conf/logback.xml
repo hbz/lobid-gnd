@@ -39,6 +39,9 @@
 	<logger name="play" level="INFO" />
 	<logger name="application" level="INFO" />
 
+	<!-- Jena RDF/XML parser warnings (e.g. W131: String not in Unicode Normal Form C) -->
+	<logger name="org.apache.jena.riot" level="ERROR" />
+
 	<!-- Off these ones as they are annoying, and anyway we manage configuration 
 		ourself -->
 	<logger name="com.avaje.ebean.config.PropertyMapLoader" level="OFF" />
