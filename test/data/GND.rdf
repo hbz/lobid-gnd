@@ -61,24 +61,8 @@
 	<owl:sameAs rdf:resource="http://viaf.org/viaf/316502188"></owl:sameAs>
 	<gndo:gndIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#string">1072719991</gndo:gndIdentifier>
 	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Zhao Liangshu</gndo:variantNameForThePerson>
-	<gndo:variantNameEntityForThePerson>
-		<rdf:Description rdf:nodeID="node1bfmf4lbex46881307">
-			<gndo:personalName rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Zhao Liangshu</gndo:personalName>
-		</rdf:Description>
-	</gndo:variantNameEntityForThePerson>
 	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Zhao Liang shu</gndo:variantNameForThePerson>
-	<gndo:variantNameEntityForThePerson>
-		<rdf:Description rdf:nodeID="node1bfmf4lbex46881308">
-			<gndo:personalName rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Zhao Liang shu</gndo:personalName>
-		</rdf:Description>
-	</gndo:variantNameEntityForThePerson>
 	<gndo:variantNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">&#36249;, &#33391;&#168361;</gndo:variantNameForThePerson>
-	<gndo:variantNameEntityForThePerson>
-		<rdf:Description rdf:nodeID="node1bfmf4lbex46881309">
-			<gndo:forename rdf:datatype="http://www.w3.org/2001/XMLSchema#string">&#33391;&#168361;</gndo:forename>
-			<gndo:surname rdf:datatype="http://www.w3.org/2001/XMLSchema#string">&#36249;</gndo:surname>
-		</rdf:Description>
-	</gndo:variantNameEntityForThePerson>
 	<gndo:preferredNameForThePerson rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Zhao, Liangshu</gndo:preferredNameForThePerson>
 	<gndo:preferredNameEntityForThePerson>
 		<rdf:Description rdf:nodeID="node1bfmf4lbex46881310">
