@@ -104,6 +104,9 @@
 						}
 					}
 				},
+				"geo": {
+					"type": "geo_point"
+				},
 				"type" : {
 					"type": "keyword",
 					"index": true
