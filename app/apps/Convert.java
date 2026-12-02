@@ -104,6 +104,26 @@ public class Convert {
 
 	static final String ENTITYFACTS_INDEX = config("index.entityfacts.index");
 	static final String ENTITYFACTS_TYPE = config("index.entityfacts.type");
+	static final String CONTEXT_DEV = config("context.dev");
+	static final String CONTEXT_PROD = config("context.prod");
+	static final String SUPERCLASS = config("data.superclass");
+
+	static final Map<String, String> FRAME = ImmutableMap.of("@type", SUPERCLASS, "@embed", "@always");
+
+	static final String ACADEMIC_DEGREE = ELEMENTSET + "gnd#academicDegree";
+	static final String DATE_OF_BIRTH = ELEMENTSET + "gnd#dateOfBirth";
+	static final String DATE_OF_DEATH = ELEMENTSET + "gnd#dateOfDeath";
+	static final String SAME_AS_OWL = "http://www.w3.org/2002/07/owl#sameAs";
+	static final String SAME_AS_SCHEMA = "http://schema.org/sameAs";
+	static final String PREFERRED_NAME = ELEMENTSET + "gnd#preferredNameFor";
+	static final String VARIANT_NAME = ELEMENTSET + "gnd#variantNameFor";
+	static final String RDF_SYNTAX = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+	static final String TYPE = RDF_SYNTAX + "type";
+	static final String LABEL = "http://www.w3.org/2000/01/rdf-schema#label";
+	static final String GND = ELEMENTSET + "gnd#";
+	static final String COLLECTION = ELEMENTSET + "dnb#isDescribedIn";
+	static final String DEPRECATED_URI = ELEMENTSET + "dnb#deprecatedUri";
+	static final String DESCRIBED_BY = "http://www.w3.org/2007/05/powder-s#describedby";
 
 	private static Set<String> loadNwbio() {
 		try (Stream<String> lines = Files.lines(Paths.get("conf/nwbio.txt"))) {
@@ -158,8 +178,7 @@ public class Convert {
 	}
 
 	public static String toJsonLd(String id, Model sourceModel, boolean dev, Set<String> deprecated) {
-		String contextUrl = dev ? config("context.dev") : config("context.prod");
-		ImmutableMap<String, String> frame = ImmutableMap.of("@type", config("data.superclass"), "@embed", "@always");
+		String contextUrl = dev ? CONTEXT_DEV : CONTEXT_PROD;
 		JsonLdOptions options = new JsonLdOptions();
 		options.setCompactArrays(true);
 		options.setProcessingMode("json-ld-1.1");
@@ -168,7 +187,7 @@ public class Convert {
 			StringWriter out = new StringWriter();
 			RDFDataMgr.write(out, model, Lang.JSONLD);
 			Object jsonLd = JsonUtils.fromString(out.toString());
-			jsonLd = JsonLdProcessor.frame(jsonLd, new HashMap<>(frame), options);
+			jsonLd = JsonLdProcessor.frame(jsonLd, new HashMap<>(FRAME), options);
 			jsonLd = JsonLdProcessor.compact(jsonLd, context, options);
 			return postprocess(id, contextUrl, jsonLd);
 		} catch (Exception e) {
@@ -178,71 +197,57 @@ public class Convert {
 	}
 
 	private static Model preprocess(Model model, String id, Set<String> deprecated) {
-		String academicDegree = ELEMENTSET + "gnd#academicDegree";
-		String dateOfBirth = ELEMENTSET + "gnd#dateOfBirth";
-		String dateOfDeath = ELEMENTSET + "gnd#dateOfDeath";
-		String sameAsOwl = "http://www.w3.org/2002/07/owl#sameAs";
-		String sameAsSchema = "http://schema.org/sameAs";
-		String preferredName = ELEMENTSET + "gnd#preferredNameFor";
-		String variantName = ELEMENTSET + "gnd#variantNameFor";
-		String rdfSyntax = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-		String type = rdfSyntax + "type";
-		String label = "http://www.w3.org/2000/01/rdf-schema#label";
-		String gnd = ELEMENTSET + "gnd#";
-		String collection = ELEMENTSET + "dnb#isDescribedIn";
-		String deprecatedUri = ELEMENTSET + "dnb#deprecatedUri";
-		String describedBy = "http://www.w3.org/2007/05/powder-s#describedby";
 		Set<Statement> toRemove = new HashSet<>();
 		Set<Statement> toAdd = new HashSet<>();
 		model.listStatements().forEachRemaining(statement -> {
 			String s = statement.getSubject().toString();
 			String p = statement.getPredicate().toString();
 			RDFNode o = statement.getObject();
-			if (p.equals(deprecatedUri) && !s.equals(o.toString())) {
+			if (p.equals(DEPRECATED_URI) && !s.equals(o.toString())) {
 				deprecated.add(o.toString().substring(AuthorityResource.GND_PREFIX.length()));
 			}
 			if (o.isURIResource()) {
 				if (s.equals(o.toString())) { // remove self-ref statements
 					toRemove.add(statement);
 				} else {
-					if (p.equals(sameAsOwl)) {
+					if (p.equals(SAME_AS_OWL)) {
 						// Add `collection` details for `sameAs`
 						// See https://github.com/hbz/lobid-gnd/issues/69
 						Statement collectionStatement = model.createStatement(model.createResource(o.toString()),
-								model.createProperty(collection), model.createResource(collectionId(o.toString())));
+								model.createProperty(COLLECTION), model.createResource(collectionId(o.toString())));
 						toAdd.add(collectionStatement);
 						toAdd.addAll(collectionDetails(o.toString(), model));
 						// owl->schema:sameAs,https://github.com/hbz/lobid-gnd/issues/185
 						toRemove.add(statement);
-						toAdd.add(model.createStatement(statement.getSubject(), model.createProperty(sameAsSchema), o));
-					} else if (!p.equals(describedBy)) {
+						toAdd.add(model.createStatement(statement.getSubject(), model.createProperty(SAME_AS_SCHEMA), o));
+					} else if (!p.equals(DESCRIBED_BY)) {
 						// Add `label` statement for any link
 						// See https://github.com/hbz/lobid-gnd/issues/85
 						// See https://github.com/hbz/lobid-gnd/issues/24
 						Statement labelStatement = model//
 								.createLiteralStatement(//
 										model.createResource(o.toString()), //
-										model.createProperty(label), //
+										model.createProperty(LABEL), //
 										GndOntology.label(o.toString()));
 						toAdd.add(labelStatement);
 					}
 				}
 			}
-			if (p.equals(academicDegree) && o.isURIResource()) {
+			if (p.equals(ACADEMIC_DEGREE) && o.isURIResource()) {
 				// See https://github.com/hbz/lobid-gnd/commit/2cb4b9b
 				replaceObjectLiteral(model, statement, o.toString(), toRemove, toAdd);
-			} else if ((p.equals(dateOfBirth) || p.equals(dateOfDeath)) //
+			} else if ((p.equals(DATE_OF_BIRTH) || p.equals(DATE_OF_DEATH)) //
 					&& o.isLiteral() && o.asLiteral().getDatatypeURI() != null) {
 				// See https://github.com/hbz/lobid-gnd/commit/2cb4b9b
 				replaceObjectLiteral(model, statement, o.asLiteral().getString(), toRemove, toAdd);
-			} else if ((p.equals(sameAsOwl)) //
+			} else if ((p.equals(SAME_AS_OWL)) //
 					&& o.isLiteral() && o.asLiteral().getDatatypeURI() != null) {
 				// See https://github.com/hbz/lobid-gnd/commit/00ca2a6
 				toRemove.add(statement);
 				// owl->schema:sameAs,https://github.com/hbz/lobid-gnd/issues/185
-				toAdd.add(model.createStatement(statement.getSubject(), model.createProperty(sameAsSchema),
+				toAdd.add(model.createStatement(statement.getSubject(), model.createProperty(SAME_AS_SCHEMA),
 						model.createResource(o.asLiteral().getString())));
-			} else if (p.startsWith(preferredName) || p.startsWith(variantName)) {
+			} else if (p.startsWith(PREFERRED_NAME) || p.startsWith(VARIANT_NAME)) {
 				// See https://github.com/hbz/lobid-gnd/issues/3
 				toRemove.add(statement);
 				String general = p//
@@ -251,19 +256,19 @@ public class Convert {
 				RDFNode object = o.asLiteral().getLanguage().isEmpty() ? o
 						: model.createLiteral(o.asLiteral().getValue().toString());
 				toAdd.add(model.createStatement(statement.getSubject(), model.createProperty(general), object));
-			} else if (p.equals(type) && o.toString().startsWith(gnd)) {
+			} else if (p.equals(TYPE) && o.toString().startsWith(GND)) {
 				// https://github.com/hbz/lobid-gnd/issues/1#issuecomment-312597639
 				if (s.equals(AuthorityResource.GND_PREFIX + id)) {
 					toAdd.add(model.createStatement(statement.getSubject(), statement.getPredicate(),
-							model.createResource(config("data.superclass"))));
+							model.createResource(SUPERCLASS)));
 				}
 				// See https://github.com/hbz/lobid-gnd/issues/2
-				String newType = secondLevelTypeFor(gnd, o.toString());
+				String newType = secondLevelTypeFor(o.toString());
 				if (newType != null) {
 					toAdd.add(model.createStatement(statement.getSubject(), statement.getPredicate(),
 							model.createResource(newType)));
 				}
-			} else if (!toRemove.contains(statement) && !p.startsWith(rdfSyntax) && !CONTEXT_PREDICATES.contains(p)) {
+			} else if (!toRemove.contains(statement) && !p.startsWith(RDF_SYNTAX) && !CONTEXT_PREDICATES.contains(p)) {
 					Logger.debug("Skipping statement, predicate not found in context: {}", statement);
 					toRemove.add(statement);
 			}
@@ -301,9 +306,9 @@ public class Convert {
 		return end < 0 ? uri.substring(start) : uri.substring(start, end);
 	}
 
-	private static String secondLevelTypeFor(String gnd, String type) {
-		String parent = TYPES.get(type.substring(gnd.length()));
-		return parent == null ? null : gnd + parent;
+	private static String secondLevelTypeFor(String type) {
+		String parent = TYPES.get(type.substring(GND.length()));
+		return parent == null ? null : GND + parent;
 	}
 
 	private static void replaceObjectLiteral(Model model, Statement statement, String newObjectLiteral,
