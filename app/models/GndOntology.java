@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import org.elasticsearch.action.get.GetResponse;
@@ -160,15 +161,19 @@ public class GndOntology {
 		return result == null ? id : result;
 	}
 
+	private static final Map<String, String> labelCache = new ConcurrentHashMap<>();
+
 	private static String indexLabel(String id) {
-		id = id.substring(AuthorityResource.GND_PREFIX.length());
-		GetResponse response = CLIENT
-				.prepareGet(HomeController.config("index.boot.name"), HomeController.config("index.type"), id).get();
-		if (!response.isExists()) {
-			Logger.warn("{} does not exists in index", id);
-			return id;
-		}
-		return response.getSourceAsMap().get("preferredName").toString();
+		String shortId = id.substring(AuthorityResource.GND_PREFIX.length());
+		return labelCache.computeIfAbsent(shortId, gndId -> {
+			GetResponse response = CLIENT
+					.prepareGet(HomeController.config("index.boot.name"), HomeController.config("index.type"), gndId).get();
+			if (!response.isExists()) {
+				Logger.warn("{} does not exists in index", gndId);
+				return gndId;
+			}
+			return response.getSourceAsMap().get("preferredName").toString();
+		});
 	}
 
 	private static void process(String f) throws SAXException, IOException {

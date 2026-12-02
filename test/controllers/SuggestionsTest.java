@@ -80,10 +80,10 @@ public class SuggestionsTest extends IndexTest {
 			assertThat(result.contentType().get(), is(equalTo("application/json")));
 			String content = contentAsString(result);
 			assertNotNull("We can parse the result as JSON", Json.parse(content));
-			assertTrue("We replaced the field names in the template with their values",
+			assertTrue("We replaced the field names in the template with their values, "
+					+ "resolving the placeOfBirth link to its label",
 					Json.parse(content).findValues("label").stream()
-							.anyMatch(label -> label.asText()
-									.contains("* 1923 in https://d-nb.info/gnd/4005728-8")));
+							.anyMatch(label -> label.asText().contains("* 1923 in Berlin")));
 		});
 	}
 

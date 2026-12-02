@@ -34,16 +34,15 @@ public class IndexTest {
 	protected static final File[] TTL_TEST_FILES = new File("test/ttl").listFiles();
 	protected static final String PATH = HomeController.config("data.jsonlines") + "/GND.jsonl";
 
-	protected static IndexComponent index;
+	protected static IndexComponent index = Index.index;
 
 	@BeforeClass
 	public static void setUp() throws IOException {
 		Logger.info("Converting and indexing test data");
 		Index.indexEntityFactsJsonFiles();
-		convertData();
-		index = Index.indexBaselineAndUpdates();
 		Client client = index.client();
 		createIndex(client, HomeController.config("index.boot.name"));
+		convertData();
 		createIndex(client, HomeController.config("index.prod.name"));
 	}
 
