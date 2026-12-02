@@ -250,9 +250,7 @@ public class Convert {
 			} else if (p.startsWith(PREFERRED_NAME) || p.startsWith(VARIANT_NAME)) {
 				// See https://github.com/hbz/lobid-gnd/issues/3
 				toRemove.add(statement);
-				String general = p//
-						.replaceAll("preferredNameFor[^\"]+", "preferredName")
-						.replaceAll("variantNameFor[^\"]+", "variantName");
+				String general = p.startsWith(PREFERRED_NAME) ? GND + "preferredName" : GND + "variantName";
 				RDFNode object = o.asLiteral().getLanguage().isEmpty() ? o
 						: model.createLiteral(o.asLiteral().getValue().toString());
 				toAdd.add(model.createStatement(statement.getSubject(), model.createProperty(general), object));
