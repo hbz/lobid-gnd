@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.Spliterator;
 import java.util.Spliterators;
@@ -85,6 +86,12 @@ public class Convert {
 	}
 
 	static final Map<String, Object> context = load();
+
+	@SuppressWarnings("unchecked")
+	static final Set<String> CONTEXT_PREDICATES = ((Map<String, Object>) context.get("@context")).values().stream()
+			.map(v -> v instanceof Map ? ((Map<String, String>) v).get("@id") : (String) v)
+			.filter(Objects::nonNull)
+			.collect(Collectors.toUnmodifiableSet());
 
 	static final Map<String, String> TYPES = CONFIG.getObject("types").entrySet().stream()
 			.collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> e.getValue().unwrapped().toString()));
@@ -187,7 +194,6 @@ public class Convert {
 		String describedBy = "http://www.w3.org/2007/05/powder-s#describedby";
 		Set<Statement> toRemove = new HashSet<>();
 		Set<Statement> toAdd = new HashSet<>();
-		String contextAsString = context.toString();
 		model.listStatements().forEachRemaining(statement -> {
 			String s = statement.getSubject().toString();
 			String p = statement.getPredicate().toString();
@@ -257,7 +263,7 @@ public class Convert {
 					toAdd.add(model.createStatement(statement.getSubject(), statement.getPredicate(),
 							model.createResource(newType)));
 				}
-			} else if (!toRemove.contains(statement) && !p.startsWith(rdfSyntax) && !contextAsString.contains(p)) {
+			} else if (!toRemove.contains(statement) && !p.startsWith(rdfSyntax) && !CONTEXT_PREDICATES.contains(p)) {
 					Logger.debug("Skipping statement, predicate not found in context: {}", statement);
 					toRemove.add(statement);
 			}
