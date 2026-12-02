@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.net.InetAddress;
-import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -57,7 +56,6 @@ import com.github.jsonldjava.core.JsonLdProcessor;
 import com.github.jsonldjava.utils.JsonUtils;
 import com.google.common.collect.ImmutableMap;
 import com.typesafe.config.Config;
-import com.typesafe.config.ConfigObject;
 
 import controllers.HomeController;
 import models.AuthorityResource;
@@ -88,7 +86,17 @@ public class Convert {
 
 	static final Map<String, Object> context = load();
 
+	static final Map<String, String> TYPES = CONFIG.getObject("types").entrySet().stream()
+			.collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> e.getValue().unwrapped().toString()));
+
+	@SuppressWarnings("unchecked")
+	static final Map<String, List<String>> COLLECTIONS = CONFIG.getObject("collections").unwrapped().entrySet().stream()
+			.collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> (List<String>) e.getValue()));
+
 	static final Set<String> NWBIO = loadNwbio();
+
+	static final String ENTITYFACTS_INDEX = config("index.entityfacts.index");
+	static final String ENTITYFACTS_TYPE = config("index.entityfacts.type");
 
 	private static Set<String> loadNwbio() {
 		try (Stream<String> lines = Files.lines(Paths.get("conf/nwbio.txt"))) {
@@ -260,30 +268,36 @@ public class Convert {
 	}
 
 	private static List<Statement> collectionDetails(String resourceId, Model model) {
-		Map<String, Object> collections = CONFIG.getObject("collections").unwrapped();
-		for (String key : collections.keySet()) {
-			if (resourceId.startsWith(key)) {
-				@SuppressWarnings("unchecked")
-				List<String> details = (List<String>) collections.get(key);
-				List<String> properties = CONFIG.getStringList("collections.properties");
-				List<Statement> result = IntStream.range(0, properties.size())
-						.mapToObj(i -> model.createStatement(//
-								model.createResource(details.get(0)), //
-								model.createProperty(properties.get(i)), //
-								model.createLiteral(details.get(i + 1))))
-						.collect(Collectors.toList());
-				return result;
-			}
+		List<String> details = findCollection(resourceId);
+		if (details == null) {
+			Logger.warn("No collection details found for {}", resourceId);
+			return Collections.emptyList();
 		}
-		Logger.warn("No collection details found for {}", resourceId);
-		return Collections.emptyList();
+		List<String> properties = COLLECTIONS.get("properties");
+		return IntStream.range(0, properties.size())
+				.mapToObj(i -> model.createStatement(//
+						model.createResource(details.get(0)), //
+						model.createProperty(properties.get(i)), //
+						model.createLiteral(details.get(i + 1))))
+				.collect(Collectors.toList());
+	}
 
+	private static List<String> findCollection(String id) {
+		String host = hostOf(id);
+		return host == null ? null : COLLECTIONS.get(host);
+	}
+
+	private static String hostOf(String uri) {
+		int start = uri.indexOf("://") + 3;
+		if (start < 3)
+			return null;
+		int end = uri.indexOf('/', start);
+		return end < 0 ? uri.substring(start) : uri.substring(start, end);
 	}
 
 	private static String secondLevelTypeFor(String gnd, String type) {
-		String key = type.substring(gnd.length());
-		ConfigObject object = CONFIG.getObject("types");
-		return object.containsKey(key) ? gnd + object.get(key).unwrapped().toString() : null;
+		String parent = TYPES.get(type.substring(gnd.length()));
+		return parent == null ? null : gnd + parent;
 	}
 
 	private static void replaceObjectLiteral(Model model, Statement statement, String newObjectLiteral,
@@ -332,10 +346,8 @@ public class Convert {
 	private static JsonNode withEntityFacts(String id, JsonNode node) {
 		JsonNode result = node;
 		try {
-			String index = config("index.entityfacts.index");
-			String type = config("index.entityfacts.type");
-			Logger.debug("Entity Facts request, index {} type {} id {}", index, type, id);
-			GetResponse response = CLIENT.prepareGet(index, type, id).execute().actionGet();
+			Logger.debug("Entity Facts request, index {} type {} id {}", ENTITYFACTS_INDEX, ENTITYFACTS_TYPE, id);
+			GetResponse response = CLIENT.prepareGet(ENTITYFACTS_INDEX, ENTITYFACTS_TYPE, id).execute().actionGet();
 			if (response.isExists()) {
 				JsonNode json = Json.parse(response.getSourceAsString());
 				JsonNode depiction = json.get("depiction");
@@ -415,16 +427,12 @@ public class Convert {
 	}
 
 	private static String collectionId(String id) {
-		Map<String, Object> collections = CONFIG.getObject("collections").unwrapped();
-		for (String key : collections.keySet()) {
-			if (id.startsWith(key)) {
-				@SuppressWarnings("unchecked")
-				String collectionId = ((List<String>) collections.get(key)).get(0);
-				return collectionId;
-			}
+		List<String> details = findCollection(id);
+		if (details != null) {
+			return details.get(0);
 		}
-		URI uri = URI.create(id);
-		return uri.getScheme() + "://" + uri.getHost();
+		String host = hostOf(id);
+		return host == null ? id : id.substring(0, id.indexOf("://")) + "://" + host;
 	}
 
 }
