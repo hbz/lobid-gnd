@@ -10,6 +10,7 @@ logs
 bin
 *.jsonl
 !test/data/GND.jsonl
+!test/data/index/GND.jsonl
 *log*.gz
 *.tmp
 GND-updates*
