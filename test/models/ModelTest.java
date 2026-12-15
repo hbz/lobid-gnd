@@ -38,6 +38,20 @@ public class ModelTest {
 				new AuthorityResource(Json.parse(jsonLdFor("4057120-8"))).location());
 	}
 
+	@Test
+	public void testGeoForPoint() throws IOException {
+		JsonNode entity = Json.parse(jsonLdFor("4074335-4"));
+		Assert.assertEquals(51.508530, entity.get("geo").get("lat").asDouble(), 1e-6);
+		Assert.assertEquals(-0.125740, entity.get("geo").get("lon").asDouble(), 1e-6);
+	}
+
+	@Test
+	public void testGeoForPolygon() throws IOException {
+		JsonNode entity = Json.parse(jsonLdFor("4057120-8"));
+		Assert.assertEquals(47.659166, entity.get("geo").get("lat").asDouble(), 1e-6);
+		Assert.assertEquals(8.867778, entity.get("geo").get("lon").asDouble(), 1e-6);
+	}
+
 	public static String jsonLdFor(String id) {
 		try {
 			Model sourceModel = ModelFactory.createDefaultModel();
