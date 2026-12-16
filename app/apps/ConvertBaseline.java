@@ -11,6 +11,7 @@ import java.io.PrintWriter;
 import java.io.Reader;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -19,6 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
+import org.elasticsearch.common.geo.GeoPoint;
 import org.metafacture.elasticsearch.JsonToElasticsearchBulk;
 import org.metafacture.flowcontrol.ObjectExceptionCatcher;
 import org.metafacture.io.FileOpener;
@@ -40,6 +42,7 @@ public class ConvertBaseline {
 			File deprecatedFile = new File(args.length == 3 ? args[2] : config("index.delete.baseline"));
 			deprecatedFile.delete();
 			Set<String> deprecated = new CopyOnWriteArraySet<>();
+			Map<String, GeoPoint> geo = Convert.loadGeoLookup();
 			List<Exception> failures = new CopyOnWriteArrayList<>();
 			CountDownLatch latch = new CountDownLatch(input.size());
 			ExecutorService pool = Executors.newFixedThreadPool(input.size());
@@ -47,7 +50,7 @@ public class ConvertBaseline {
 				for (String file : input) {
 					pool.execute(() -> {
 						try {
-							processFile(file, outFile, deprecated);
+							processFile(file, outFile, deprecated, geo);
 						} catch (Exception e) {
 							failures.add(e);
 							e.printStackTrace();
@@ -77,13 +80,14 @@ public class ConvertBaseline {
 		}
 	}
 
-	private static void processFile(String file, File outFile, Set<String> deprecated) {
+	private static void processFile(String file, File outFile, Set<String> deprecated,
+			Map<String, GeoPoint> geo) {
 		FileOpener opener = new FileOpener();
 		File out = outFile.isDirectory() ? new File(outFile, new File(file).getName() + ".jsonl") : outFile;
 		XmlElementSplitter splitter = new XmlElementSplitter();
 		splitter.setElementName("Description");
 		splitter.setTopLevelElement("rdf:RDF");
-		ToAuthorityJson encodeJson = new ToAuthorityJson(deprecated);
+		ToAuthorityJson encodeJson = new ToAuthorityJson(deprecated, geo);
 		JsonToElasticsearchBulk bulk = new JsonToElasticsearchBulk("id", config("index.type"),
 				config("index.prod.name"));
 		ObjectWriter<String> writer = new ObjectWriter<>(out.getAbsolutePath());
