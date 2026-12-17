@@ -107,6 +107,27 @@
 				"geo": {
 					"type": "geo_point"
 				},
+				"placeOfBirth": {
+					"properties": {
+						"geo": {
+							"type": "geo_point"
+						}
+					}
+				},
+				"placeOfDeath": {
+					"properties": {
+						"geo": {
+							"type": "geo_point"
+						}
+					}
+				},
+				"placeOfActivity": {
+					"properties": {
+						"geo": {
+							"type": "geo_point"
+						}
+					}
+				},
 				"type" : {
 					"type": "keyword",
 					"index": true

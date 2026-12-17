@@ -11,6 +11,7 @@ bin
 *.jsonl
 !test/data/GND.jsonl
 !test/data/index/GND.jsonl
+conf/lobid-gnd-with-geo.gz
 *log*.gz
 *.tmp
 GND-updates*

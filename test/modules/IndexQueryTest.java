@@ -5,6 +5,8 @@ import static org.junit.Assert.assertThat;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -59,6 +61,44 @@ public class IndexQueryTest extends IndexTest {
 		Assert.assertTrue(labels.contains("Berlin"));
 		Assert.assertTrue(labels.contains("Stein am Rhein"));
 		Assert.assertFalse(labels.contains("London"));
+	}
+
+	@Test
+	public void testPlaceOfBirthGeoBoundingBoxQuery() {
+		// Bounding box covering Germany
+		GeoBoundingBoxQueryBuilder germany = QueryBuilders.geoBoundingBoxQuery("placeOfBirth.geo")
+				.setCorners(new GeoPoint(55.0, 5.8), new GeoPoint(47.0, 15.1));
+		SearchResponse response = index.query(germany, "", null, "", 0, 10);
+		Assert.assertEquals(8, response.getHits().getTotalHits());
+		Set<String> identifiers = Stream.of(response.getHits().getHits())
+				.map(hit -> Json.parse(hit.getSourceAsString()).get("gndIdentifier").asText())
+				.collect(Collectors.toSet());
+		Assert.assertEquals(new HashSet<>(Arrays.asList("100019552", "104278870", "1060152614", "118512676",
+					"118540238", "118820591", "120116766", "1308401809")), identifiers);
+	}
+
+	@Test
+	public void testPlaceOfDeathGeoBoundingBoxQuery() {
+		// Small box around Tübingen
+		GeoBoundingBoxQueryBuilder tubingen = QueryBuilders.geoBoundingBoxQuery("placeOfDeath.geo")
+				.setCorners(new GeoPoint(48.6, 8.9), new GeoPoint(48.4, 9.2));
+		SearchResponse response = index.query(tubingen, "", null, "", 0, 10);
+		Assert.assertEquals(1, response.getHits().getTotalHits());
+		Assert.assertEquals("100019552",
+				Json.parse(response.getHits().getHits()[0].getSourceAsString()).get("gndIdentifier").asText());
+	}
+
+	@Test
+	public void testPlaceOfActivityGeoBoundingBoxQuery() {
+		// Bounding box covering Altdorf b. Nürnberg, Leipzig, and Weimar
+		GeoBoundingBoxQueryBuilder centralGermany = QueryBuilders.geoBoundingBoxQuery("placeOfActivity.geo")
+				.setCorners(new GeoPoint(51.5, 10.5), new GeoPoint(49.0, 13.0));
+		SearchResponse response = index.query(centralGermany, "", null, "", 0, 10);
+		Assert.assertEquals(3, response.getHits().getTotalHits());
+		Set<String> identifiers = Stream.of(response.getHits().getHits())
+				.map(hit -> Json.parse(hit.getSourceAsString()).get("gndIdentifier").asText())
+				.collect(Collectors.toSet());
+		Assert.assertEquals(new HashSet<>(Arrays.asList("100019552", "104278870", "118540238")), identifiers);
 	}
 
 	@Test

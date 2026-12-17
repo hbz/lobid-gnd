@@ -31,6 +31,16 @@ wget --quiet https://data.dnb.de/opendata/authorities-gnd-{geografikum,koerpersc
 cd ../..
 mkdir data/index/gnd_lds_$TODAY
 
+# get geo lookup file (places with coordinates), abort if download fails
+GEO_FILE=conf/lobid-gnd-with-geo.gz
+if ! curl -f --header "Accept-Encoding: gzip" "https://lobid.org/gnd/search?q=geo:*&format=jsonl" -o "${GEO_FILE}.new" || [ ! -s "${GEO_FILE}.new" ]; then
+  rm -f "${GEO_FILE}.new"
+  echo "Failed to download the geo file to $GEO_FILE, aborting." >&2
+  exit 1
+fi
+mv "${GEO_FILE}.new" "$GEO_FILE"
+ls -lh "$GEO_FILE"
+
 # convert RDF_XML to JSON lines
 sbt --java-home $JAVA_HOME \
   -Ddata.rdfmxl=data/gnd_lds \

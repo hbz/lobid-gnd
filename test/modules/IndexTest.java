@@ -11,12 +11,14 @@ import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.elasticsearch.client.Client;
+import org.elasticsearch.common.geo.GeoPoint;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 
@@ -33,6 +35,7 @@ public class IndexTest {
 	private static final boolean USE_LOCALHOST_CONTEXT_URL = false;
 	protected static final File[] TTL_TEST_FILES = new File("test/ttl").listFiles();
 	protected static final String PATH = HomeController.config("data.jsonlines") + "/GND.jsonl";
+  protected static final Map<String, GeoPoint> GEO_LOOKUP = Convert.loadGeoLookup("test/data/geo.jsonl.gz");
 
 	protected static IndexComponent index = Index.index;
 
@@ -66,7 +69,7 @@ public class IndexTest {
 				String ttl = Files.readAllLines(Paths.get(file.toURI())).stream().collect(Collectors.joining("\n"));
 				sourceModel.read(new BufferedReader(new StringReader(ttl)), null, "TTL");
 				String id = file.getName().split("\\.")[0];
-				String jsonLd = Convert.toJsonLd(id, sourceModel, USE_LOCALHOST_CONTEXT_URL, deprecated);
+				String jsonLd = Convert.toJsonLd(id, sourceModel, USE_LOCALHOST_CONTEXT_URL, deprecated, GEO_LOOKUP);
 				String meta = Json.toJson(
 						ImmutableMap.of("index", ImmutableMap.of("_index", "gnd", "_type", "authority", "_id", id)))
 						.toString();

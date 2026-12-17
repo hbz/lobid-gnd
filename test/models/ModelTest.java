@@ -6,7 +6,9 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.apache.jena.rdf.model.Model;
@@ -21,6 +23,8 @@ import apps.Convert;
 import play.libs.Json;
 
 public class ModelTest {
+
+  private static final Map<String, GeoPoint> GEO = Convert.loadGeoLookup("test/data/geo.jsonl.gz");
 
 	@Test
 	public void testModelCreation() {
@@ -52,13 +56,44 @@ public class ModelTest {
 		Assert.assertEquals(8.867778, entity.get("geo").get("lon").asDouble(), 1e-6);
 	}
 
+	@Test
+	public void testPlaceOfBirthGeo() {
+		JsonNode place = Json.parse(jsonLdFor("100002617", GEO)).get("placeOfBirth").get(0);
+		Assert.assertEquals(30.062629, place.get("geo").get("lat").asDouble(), 1e-6);
+		Assert.assertEquals(31.249669, place.get("geo").get("lon").asDouble(), 1e-6);
+	}
+
+	@Test
+	public void testPlaceOfDeathGeo() {
+		JsonNode place = Json.parse(jsonLdFor("100019552", GEO)).get("placeOfDeath").get(0);
+		Assert.assertEquals(48.52266, place.get("geo").get("lat").asDouble(), 1e-6);
+		Assert.assertEquals(9.05222, place.get("geo").get("lon").asDouble(), 1e-6);
+	}
+
+	@Test
+	public void testPlaceOfActivityGeo() {
+		JsonNode place = Json.parse(jsonLdFor("100019552", GEO)).get("placeOfActivity").get(0);
+		Assert.assertEquals(49.385555, place.get("geo").get("lat").asDouble(), 1e-6);
+		Assert.assertEquals(11.357222, place.get("geo").get("lon").asDouble(), 1e-6);
+	}
+
+	@Test
+	public void testPlaceReferenceWithoutGeo() {
+		JsonNode place = Json.parse(jsonLdFor("118624822", GEO)).get("placeOfBirth").get(0);
+		Assert.assertNull(place.get("geo"));
+	}
+
 	public static String jsonLdFor(String id) {
+		return jsonLdFor(id, Collections.emptyMap());
+	}
+
+  public static String jsonLdFor(String id, Map<String, GeoPoint> geo) {
 		try {
 			Model sourceModel = ModelFactory.createDefaultModel();
 			String ttl = Files.readAllLines(Paths.get(new File("test/ttl/" + id + ".ttl").toURI())).stream()
 					.collect(Collectors.joining("\n"));
 			sourceModel.read(new BufferedReader(new StringReader(ttl)), null, "TTL");
-			return Convert.toJsonLd(id, sourceModel, true, new HashSet<>());
+			return Convert.toJsonLd(id, sourceModel, true, new HashSet<>(), geo);
 		} catch (IOException e) {
 			e.printStackTrace();
 		}

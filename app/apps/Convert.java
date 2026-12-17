@@ -1,4 +1,4 @@
-/* Copyright 2017-2018 Fabian Steeg, hbz. Licensed under the EPL 2.0 */
+/* Copyright 2017-2026 Fabian Steeg, hbz. Licensed under the EPL 2.0 */
 
 package apps;
 
@@ -6,10 +6,12 @@ import static models.AuthorityResource.ELEMENTSET;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -30,6 +32,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import java.util.zip.GZIPInputStream;
 
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathExpressionException;
@@ -43,6 +46,7 @@ import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.elasticsearch.action.get.GetResponse;
 import org.elasticsearch.client.transport.TransportClient;
+import org.elasticsearch.common.geo.GeoPoint;
 import org.elasticsearch.common.settings.Settings;
 import org.elasticsearch.common.transport.InetSocketTransportAddress;
 import org.elasticsearch.transport.client.PreBuiltTransportClient;
@@ -127,6 +131,7 @@ public class Convert {
 	static final String COLLECTION = ELEMENTSET + "dnb#isDescribedIn";
 	static final String DEPRECATED_URI = ELEMENTSET + "dnb#deprecatedUri";
 	static final String DESCRIBED_BY = "http://www.w3.org/2007/05/powder-s#describedby";
+	static final List<String> GEO_FIELDS = Arrays.asList("placeOfBirth", "placeOfDeath", "placeOfActivity");
 
 	private static Set<String> loadNwbio() {
 		try (Stream<String> lines = Files.lines(Paths.get("conf/nwbio.txt"))) {
@@ -137,17 +142,49 @@ public class Convert {
 		}
 	}
 
+	static Map<String, GeoPoint> loadGeoLookup() {
+		return loadGeoLookup(config("data.geo.file"));
+	}
+
+	/**
+	 * Load a lookup map of GND place IDs to their geo coordinates from a
+	 * (gzipped) JSON lines file downloaded via
+	 * {@code curl "https://lobid.org/gnd/search?q=geo:*&format=jsonl"}.
+	 * A missing file results in an empty map, so enrichment is simply skipped.
+	 */
+	public static Map<String, GeoPoint> loadGeoLookup(String file) {
+		Map<String, GeoPoint> map = new HashMap<>(80_000);
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+				new GZIPInputStream(Files.newInputStream(Paths.get(file))), StandardCharsets.UTF_8))) {
+			reader.lines().filter(line -> !line.isEmpty()).map(line -> Json.parse(line))
+					.filter(node -> node.hasNonNull("id") && node.get("geo") != null)
+					.forEach(node -> map.put(node.get("id").asText(),
+							new GeoPoint(
+									node.get("geo").get("lat").asDouble(),
+									node.get("geo").get("lon").asDouble())));
+		} catch (IOException e) {
+			Logger.warn("Could not load geo lookup from {}: {}", file, e.getMessage());
+		}
+		return Collections.unmodifiableMap(map);
+	}
+
 	static class ToAuthorityJson extends DefaultStreamPipe<ObjectReceiver<String>> {
 
 		private final XPath xPath = XPathFactory.newInstance().newXPath();
 		final Set<String> deprecated;
+		final Map<String, GeoPoint> geo;
 
 		ToAuthorityJson() {
 			this(new CopyOnWriteArraySet<>());
 		}
 
 		ToAuthorityJson(Set<String> deprecated) {
+			this(deprecated, Collections.emptyMap());
+		}
+
+		ToAuthorityJson(Set<String> deprecated, Map<String, GeoPoint> geo) {
 			this.deprecated = deprecated;
+			this.geo = geo;
 		}
 
 		@Override
@@ -166,7 +203,7 @@ public class Convert {
 					model.createProperty("http://www.w3.org/2002/07/owl#sameAs"),
 					model.createResource("https://biographie.nrw/" + id)));
 			}
-			String jsonLd = Convert.toJsonLd(id, model, false, deprecated);
+			String jsonLd = Convert.toJsonLd(id, model, false, deprecated, geo);
 			if (jsonLd != null) {
 				getReceiver().process(jsonLd);
 			}
@@ -181,6 +218,11 @@ public class Convert {
 	}
 
 	public static String toJsonLd(String id, Model sourceModel, boolean dev, Set<String> deprecated) {
+		return toJsonLd(id, sourceModel, dev, deprecated, Collections.emptyMap());
+	}
+
+	public static String toJsonLd(String id, Model sourceModel, boolean dev, Set<String> deprecated,
+			Map<String, GeoPoint> geo) {
 		String contextUrl = dev ? CONTEXT_DEV : CONTEXT_PROD;
 		JsonLdOptions options = new JsonLdOptions();
 		options.setCompactArrays(true);
@@ -192,7 +234,7 @@ public class Convert {
 			Object jsonLd = JsonUtils.fromString(out.toString());
 			jsonLd = JsonLdProcessor.frame(jsonLd, new HashMap<>(FRAME), options);
 			jsonLd = JsonLdProcessor.compact(jsonLd, context, options);
-			return postprocess(id, contextUrl, jsonLd);
+			return postprocess(id, contextUrl, jsonLd, geo);
 		} catch (Exception e) {
 			e.printStackTrace();
 			return null;
@@ -332,7 +374,7 @@ public class Convert {
 		}
 	}
 
-	private static String postprocess(String id, String contextUrl, Object jsonLd) {
+	private static String postprocess(String id, String contextUrl, Object jsonLd, Map<String, GeoPoint> geo) {
 		JsonNode in = Json.toJson(jsonLd);
 		JsonNode graph = in.get("@graph");
 		JsonNode first = graph == null ? in : graph.elements().next();
@@ -350,9 +392,25 @@ public class Convert {
 				List<Map<String, Object>> geometries = (List<Map<String, Object>>) res.get("hasGeometry");
 				geometries.forEach(geometry -> addAsGeo(geometry, res));
 			}
+			GEO_FIELDS.forEach(field -> enrichPlaceGeo(res, field, geo));
 			result = Json.toJson(res);
 		}
 		return Json.stringify(withEntityFacts(id, result));
+	}
+
+	@SuppressWarnings("unchecked")
+	private static void enrichPlaceGeo(Map<String, Object> record, String field, Map<String, GeoPoint> geo) {
+		Object value = record.get(field);
+		if (geo.isEmpty() || !(value instanceof List))
+			return;
+		((List<?>) value).stream()
+				.map(entity -> (Map<String, Object>) entity)
+				.filter(entity -> entity.containsKey("id"))
+				.forEach(entity -> {
+					GeoPoint point = geo.get(entity.get("id").toString());
+					if (point != null)
+						entity.put("geo", ImmutableMap.of("lat", point.getLat(), "lon", point.getLon()));
+				});
 	}
 
 	private static void addAsGeo(Map<String, Object> geometry, Map<String, Object> res) {
