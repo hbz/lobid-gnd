@@ -372,7 +372,7 @@ public class AuthorityResource {
 		String literalField = field + "AsLiteral";
 		for (Object literal : get(literalField)) {
 			String search = controllers.routes.HomeController
-					.search(literalField + ":\"" + literal + "\"", "", "", 0, 10, "html").toString();
+					.search(literalField + ":\"" + literal + "\"", "", "", "", 0, 10, "html").toString();
 			result = result + "&nbsp;" + "|" + "&nbsp;" + literal + "&nbsp;"
 					+ String.format(
 							"<a title='Weitere Einträge mit %s \"%s\" suchen' href='%s'>"
@@ -388,7 +388,8 @@ public class AuthorityResource {
 				.collect(Collectors.toList());
 		List<String> typeLinks = (subTypes.isEmpty() ? getType() : subTypes).stream()
 				.map(t -> String.format("<a href='%s'>%s</a>",
-						controllers.routes.HomeController.search("", "+(type:" + t + ")", "", 0, 10, "").toString(),
+						controllers.routes.HomeController.search("", "+(type:" + t + ")", "", "", 0, 10, "")
+								.toString(),
 						models.GndOntology.label(t)))
 				.collect(Collectors.toList());
 		return typeLinks;
@@ -449,7 +450,7 @@ public class AuthorityResource {
 					? controllers.routes.HomeController.authority(value.replace(GND_PREFIX, ""), null).toString()
 					: value;
 			String search = controllers.routes.HomeController
-					.search(field + ".id:\"" + value + "\"", "", "", 0, 10, "html").toString();
+					.search(field + ".id:\"" + value + "\"", "", "", "", 0, 10, "html").toString();
 			String entityLink = String.format(
 					"<a id='%s-%s' title='Linked-Data-Quelle zu \"%s\" anzeigen' href='%s'>%s</a>", //
 					field, i, label, link, label);
@@ -460,7 +461,7 @@ public class AuthorityResource {
 			result = entityLink + "&nbsp;" + searchLink;
 		} else if (field.endsWith("AsLiteral")) {
 			String search = controllers.routes.HomeController
-					.search(field + ":\"" + value + "\"", "", "", 0, 10, "html").toString();
+					.search(field + ":\"" + value + "\"", "", "", "", 0, 10, "html").toString();
 			result = result + "&nbsp;"
 					+ String.format(
 							"<a title='Weitere Einträge mit %s \"%s\" suchen' href='%s'>"
