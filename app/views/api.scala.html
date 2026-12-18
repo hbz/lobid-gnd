@@ -7,7 +7,7 @@ $('input.search-gnd').autocomplete({
   source : function(request, response) {
     $.ajax({
       //  use full URL in your code, i.e. https://lobid.org/gnd/search
-      url : "@routes.HomeController.search()",
+      url : "@routes.HomeController.search("", "", "", "", 0, 10, "")",
       dataType : "jsonp",
       data : {
         q : request.term,
@@ -41,7 +41,7 @@ $('input.search-gnd').autocomplete({
     Für den Anwendungsfall <b>Datenabgleich</b>/<b>Matching</b>/<b>Reconciling</b> empfehlen wir die Nutzung der eigens dafür entwickelten <b>GND-Reconciliation-Schnittstelle</b>: <a href="https://reconcile.gnd.network/">https://reconcile.gnd.network/</a>.
   </div>
 
-  <h2>Suche: <code>@Html(controllers.routes.HomeController.search("text").toString)</code></h2>
+  <h2>Suche: <code>@Html(controllers.routes.HomeController.search("text", "", "", "", 0, 10, "").toString)</code></h2>
 
   <dl>
    @for((key,value) <- searchSamples) {
@@ -64,7 +64,7 @@ $('input.search-gnd').autocomplete({
   <p>Standardmäßig liefert dieser Dienst strukturierte API-Antworten (als JSON):</p>
   <p><code>curl https://lobid.org@routes.HomeController.authority("4074335-4")</code></p>
   <p>Er unterstützt Content-Negotiation über den Accept-Header für JSON (application/json) und HTML (text/html):</p>
-  <p><code>curl --header "Accept: application/json" https://lobid.org@routes.HomeController.search("london")</code></p>
+  <p><code>curl --header "Accept: application/json" https://lobid.org@routes.HomeController.search("london", "", "", "", 0, 10, "")</code></p>
   <p>Der Query-Parameter "format" (Werte: html,json,jsonl) kann verwendet werden, um den Accept-Header aufzuheben, z.B. zur Anzeige von JSON im Browser:</p>
   <p><a href='@routes.HomeController.authority("4074335-4", format="json")'>@routes.HomeController.authority("4074335-4", format="json")</a></p>
   <p>Der Wert des Format-Parameters kann für Einzeltreffer auch in URLs als Dateiendung verwendet werden:</p>
@@ -74,9 +74,9 @@ $('input.search-gnd').autocomplete({
   <h2 id='bulk_downloads'>Bulk-Downloads <small><a href='#bulk_downloads'><span class='glyphicon glyphicon-link'></span></a></small></h2>
 
   <p>Bulk-Downloads können im Format JSON lines (Accept: application/x-jsonlines oder format=jsonl) bezogen werden:</p>
-  <p><code>curl --header "Accept: application/x-jsonlines" "https://lobid.org@java.net.URLDecoder.decode(routes.HomeController.search("type:Country").toString, "UTF-8")" > countries.jsonl</code></p>
+  <p><code>curl --header "Accept: application/x-jsonlines" "https://lobid.org@java.net.URLDecoder.decode(routes.HomeController.search("type:Country", "", "", "", 0, 10, "").toString, "UTF-8")" > countries.jsonl</code></p>
   <p>Für größere Anfragen kann die Antwort als gzip komprimiert werden:</p>
-  <p><code>curl --header "Accept-Encoding: gzip" "https://lobid.org@java.net.URLDecoder.decode(routes.HomeController.search("type:Company", format="jsonl").toString, "UTF-8")" > companies.gz</code></p>
+  <p><code>curl --header "Accept-Encoding: gzip" "https://lobid.org@java.net.URLDecoder.decode(routes.HomeController.search("type:Company", "", "", "", 0, 10, format="jsonl").toString, "UTF-8")" > companies.gz</code></p>
   <p>Siehe auch diesen Abschnitt zu <a href="http://blog.lobid.org/2018/07/02/lobid-update.html#bulk-downloads">Bulk-Downloads in unserem Blog</a>.</p>
 
   <h2 id="auto-complete">Autovervollständigung <small><a href='#auto-complete'><span class='glyphicon glyphicon-link'></span></a></small></h2>
