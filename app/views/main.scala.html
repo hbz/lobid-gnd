@@ -72,7 +72,7 @@
                 </div><!--/.container-fluid -->
             </div>
             @if(!title.contains("API") && !title.contains("Reconcile")){
-            @helper.form(action = controllers.routes.HomeController.search(q), 'id -> "resources-form") {
+            @helper.form(action = controllers.routes.HomeController.search(q, "", "", "", 0, 10, ""), 'id -> "resources-form") {
                 <div class="input-group" id="search-simple">
                   <input @if(q.isEmpty){autofocus} type="text" name="q" id="gnd-query" value="@q" class="form-control" autocomplete="off" 
                       placeholder='Suchoptionen: AND, OR, AND NOT, ""-Phrasensuche, *-Trunkierung' title="Suchanfrage"/>

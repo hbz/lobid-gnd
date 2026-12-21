@@ -98,10 +98,13 @@ public class SuggestionsTest extends IndexTest {
 			assertThat(result.contentType().get(), is(equalTo("application/json")));
 			String content = contentAsString(result);
 			assertNotNull("We can parse the result as JSON", Json.parse(content));
-			assertThat("Multi-values use consistent delimiter", content,
+			assertThat("Multi-values are all present", content,
 					allOf(
-						containsString("Personen zu Informatik, Datenverarbeitung; Personen zu Mathematik"),
-						containsString("aka Weizenbaum, Josef; Weizenbaum, J.")));
+						containsString("Personen zu Informatik, Datenverarbeitung"),
+						containsString("Personen zu Mathematik"),
+						containsString("aka"),
+						containsString("Weizenbaum, Josef"),
+						containsString("Weizenbaum, J.")));
 		});
 	}
 

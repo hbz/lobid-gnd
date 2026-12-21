@@ -137,22 +137,25 @@ public class HomeController extends Controller implements WSBodyReadables, WSBod
 	public Result api() {
 		String format = "json";
 		ImmutableMap<String, String> searchSamples = ImmutableMap.<String, String>builder()
-				.put("Alles", controllers.routes.HomeController.search("*", "", "", 0, 10, format).toString())
+				.put("Alles", controllers.routes.HomeController.search("*", "", "", "", 0, 10, format).toString())
 				.put("Alle Felder",
-						controllers.routes.HomeController.search("london", "", "", 0, 10, format).toString())
+						controllers.routes.HomeController.search("london", "", "", "", 0, 10, format).toString())
 				.put("Feldsuche",
-						controllers.routes.HomeController.search("preferredName:Twain", "", "", 0, 10, format)
-								.toString())
+						controllers.routes.HomeController
+								.search("preferredName:Twain", "", "", "", 0, 10, format).toString())
 				.put("Filter",
 						controllers.routes.HomeController
-								.search("preferredName:Twain", "type:Person", "", 0, 10, format).toString())
+								.search("preferredName:Twain", "type:Person", "", "", 0, 10, format).toString())
+				.put("Geo", controllers.routes.HomeController.search("", "", "52.5,13.416669", "", 0, 10, format)
+						.toString())
 				.put("Paginierung",
-						controllers.routes.HomeController.search("london", "", "", 50, 100, format).toString())
+						controllers.routes.HomeController.search("london", "", "", "", 50, 100, format).toString())
 				.put("Sortierung",
 						controllers.routes.HomeController
-								.search("scholl", "", "preferredName.keyword:asc", 0, 10, format).toString())
+								.search("scholl", "", "", "preferredName.keyword:asc", 0, 10, format).toString())
 				.put("ASCII", controllers.routes.HomeController
-						.search("preferredName.ascii:Chor OR variantName.ascii:Chor", "", "", 0, 10, format).toString())
+						.search("preferredName.ascii:Chor OR variantName.ascii:Chor", "", "", "", 0, 10, format)
+								.toString())
 				.build();
 		ImmutableMap<String, String> getSamples = ImmutableMap.of(//
 				"London", controllers.routes.HomeController.authorityDotFormat("4074335-4", "json").toString(), //
@@ -302,7 +305,7 @@ public class HomeController extends Controller implements WSBodyReadables, WSBod
 		return ok(prettyJsonString(Json.parse(jsonLd))).as(config("index.content"));
 	}
 
-	public Result search(String q, String filter, String sort, int from, int size, String format) {
+	public Result search(String q, String filter, String location, String sort, int from, int size, String format) {
 		Format responseFormat = Accept.formatFor(format, request().acceptedTypes());
 		if (responseFormat == null || Stream.of(RdfFormat.values()).map(RdfFormat::getParam)
 				.anyMatch(f -> f.equals(responseFormat.queryParamString))) {
@@ -311,7 +314,7 @@ public class HomeController extends Controller implements WSBodyReadables, WSBod
 		}
 		String queryString = (q == null || q.isEmpty()) ? "*" : q;
 		try {
-			SearchResponse response = index.query(queryString, filter, sort, from, size);
+			SearchResponse response = index.query(queryString, filter, location, sort, from, size);
 			response().setHeader("Access-Control-Allow-Origin", "*");
 			String[] formatAndConfig = format == null ? new String[] {} : format.split(":");
 			boolean returnSuggestions = formatAndConfig.length == 2;
@@ -322,12 +325,12 @@ public class HomeController extends Controller implements WSBodyReadables, WSBod
 			}
 			switch (responseFormat) {
 			case HTML: {
-				return htmlSearch(q, filter, from, size, responseFormat.queryParamString, response);
+				return htmlSearch(q, filter, location, from, size, responseFormat.queryParamString, response);
 			}
 			case JSON_LINES: {
 				response().setHeader("Content-Disposition",
 						String.format("attachment; filename=\"lobid-gnd-bulk-%s.jsonl\"", System.currentTimeMillis()));
-				return jsonLines(queryString, filter, response);
+				return jsonLines(queryString, filter, location, response);
 			}
 			default: {
 				return ok(returnAsJson(q, response)).as(config("index.content"));
@@ -340,10 +343,13 @@ public class HomeController extends Controller implements WSBodyReadables, WSBod
 		}
 	}
 
-	private Result jsonLines(String q, String filter, SearchResponse response) {
+	private Result jsonLines(String q, String filter, String location, SearchResponse response) {
 		BoolQueryBuilder query = QueryBuilders.boolQuery().must(index.queryStringQuery(q));
 		if (!filter.isEmpty()) {
 			query = query.filter(index.queryStringQuery(filter));
+		}
+		if (!location.isEmpty()) {
+			query = query.filter(IndexComponent.locationQuery(location));
 		}
 		TimeValue keepAlive = new TimeValue(60000);
 		SearchRequestBuilder scrollRequest = index.client().prepareSearch(config("index.prod.name"))
@@ -374,8 +380,9 @@ public class HomeController extends Controller implements WSBodyReadables, WSBod
 		};
 	}
 
-	private Result htmlSearch(String q, String type, int from, int size, String format, SearchResponse response) {
-		return ok(views.html.search.render(q, type, from, size, returnAsJson(q, response),
+	private Result htmlSearch(String q, String filter, String location, int from, int size, String format,
+			SearchResponse response) {
+		return ok(views.html.search.render(q, filter, location, from, size, returnAsJson(q, response),
 				response == null ? 0 : response.getHits().getTotalHits()));
 	}
 

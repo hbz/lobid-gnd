@@ -233,7 +233,7 @@
             @for(t <- resource.getType){
                 <sup>
                   <small>
-                    <span class='label label-primary'><a href='@routes.HomeController.search(q="type:"+t)'>@models.GndOntology.label(t)</a></span>
+                    <span class='label label-primary'><a href='@routes.HomeController.search(q="type:"+t, filter="", location="", sort="", from=0, size=10, format="")'>@models.GndOntology.label(t)</a></span>
                   </small>
                 </sup>
             }

@@ -7,6 +7,9 @@ import static controllers.HomeController.config;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -18,6 +21,7 @@ import org.elasticsearch.action.search.SearchRequestBuilder;
 import org.elasticsearch.action.search.SearchResponse;
 import org.elasticsearch.client.Client;
 import org.elasticsearch.client.transport.TransportClient;
+import org.elasticsearch.common.geo.GeoPoint;
 import org.elasticsearch.common.settings.Settings;
 import org.elasticsearch.common.transport.InetSocketTransportAddress;
 import org.elasticsearch.index.query.BoolQueryBuilder;
@@ -38,9 +42,26 @@ import play.Logger;
 import play.inject.ApplicationLifecycle;
 
 public interface IndexComponent {
+
+	/**
+	 * The index fields holding geo coordinates that can be addressed by the
+	 * {@code location} query parameter: the entity's own point (e.g. places)
+	 * and the places of birth, death, and activity.
+	 */
+	static final List<String> GEO_FIELDS = Arrays.asList("geo", "placeOfBirth.geo", "placeOfDeath.geo",
+			"placeOfActivity.geo");
+
+	/**
+	 * The distance in which a single point given via the {@code location} query
+	 * parameter matches.
+	 */
+	static final String LOCATION_DISTANCE = "100m";
+
 	Client client();
 
 	SearchResponse query(String q, String filter, String sort, int from, int size);
+
+	SearchResponse query(String q, String filter, String location, String sort, int from, int size);
 
 	SearchResponse query(QueryBuilder q, String filter, QueryBuilder optional, String sort, int from, int size);
 
@@ -48,8 +69,35 @@ public interface IndexComponent {
 
 	boolean validate(String s);
 
+	/**
+	 * Build a geo query for the given location: a single "lat,lon" point or
+	 * geohash, or a polygon of space separated points. A single or double point
+	 * is matched via a geo distance query, three or more points define a
+	 * polygon. Any of the {@link #GEO_FIELDS} may match (OR).
+	 */
+	static QueryBuilder locationQuery(String location) {
+		List<GeoPoint> points = new ArrayList<>();
+		for (String point : location.trim().split("\\s+")) {
+			points.add(new GeoPoint(point.trim()));
+		}
+		BoolQueryBuilder result = QueryBuilders.boolQuery();
+		if (points.size() <= 2) {
+			for (GeoPoint point : points) {
+				for (String field : GEO_FIELDS) {
+					result.should(QueryBuilders.geoDistanceQuery(field).point(point.getLat(), point.getLon())
+							.distance(LOCATION_DISTANCE));
+				}
+			}
+		} else {
+			for (String field : GEO_FIELDS) {
+				result.should(QueryBuilders.geoPolygonQuery(field, points));
+			}
+		}
+		return result;
+	}
+
 	public default SearchResponse query(String q) {
-		return query(q, "", "", 0, 10);
+		return query(q, "", "", "", 0, 10);
 	}
 
 }
@@ -85,12 +133,17 @@ class ElasticsearchServer implements IndexComponent {
 
 	@Override
 	public SearchResponse query(String q, String filter, String sort, int from, int size) {
-		return runQuery(filter, null, sort, from, size, mainQuery(q));
+		return runQuery(filter, "", null, sort, from, size, mainQuery(q));
+	}
+
+	@Override
+	public SearchResponse query(String q, String filter, String location, String sort, int from, int size) {
+		return runQuery(filter, location, null, sort, from, size, mainQuery(q));
 	}
 
 	@Override
 	public SearchResponse query(QueryBuilder q, String filter, QueryBuilder optional, String sort, int from, int size) {
-		return runQuery(filter, optional, sort, from, size, q);
+		return runQuery(filter, "", optional, sort, from, size, q);
 	}
 
 	private QueryBuilder mainQuery(String q) {
@@ -99,13 +152,16 @@ class ElasticsearchServer implements IndexComponent {
 				.field("variantName.ascii", 1f).field("gndIdentifier", 2f);
 	}
 
-	private SearchResponse runQuery(String filter, QueryBuilder optional, String sort, int from, int size,
-			QueryBuilder positive) {
+	private SearchResponse runQuery(String filter, String location, QueryBuilder optional, String sort, int from,
+			int size, QueryBuilder positive) {
 		MatchQueryBuilder negative = QueryBuilders.matchQuery("type", "UndifferentiatedPerson");
 		BoostingQueryBuilder boostQuery = QueryBuilders.boostingQuery(positive, negative).negativeBoost(0.1f);
 		BoolQueryBuilder query = QueryBuilders.boolQuery().must(boostQuery);
 		if (!filter.isEmpty()) {
 			query = query.filter(queryStringQuery(filter));
+		}
+		if (!location.isEmpty()) {
+			query = query.filter(IndexComponent.locationQuery(location));
 		}
 		if (optional != null) {
 			query = query.should(optional);

@@ -102,6 +102,58 @@ public class IndexQueryTest extends IndexTest {
 	}
 
 	@Test
+	public void testLocationPointQuery() {
+		SearchResponse response = index.query("*", "", "52.5,13.416669", "", 0, 10);
+		Assert.assertEquals(2, response.getHits().getTotalHits());
+		Set<String> identifiers = Stream.of(response.getHits().getHits())
+				.map(hit -> Json.parse(hit.getSourceAsString()).get("gndIdentifier").asText())
+				.collect(Collectors.toSet());
+		Assert.assertEquals(new HashSet<>(Arrays.asList("118820591", "4005728-8")), identifiers);
+	}
+
+	@Test
+	public void testLocationPointGeohashQuery() {
+		SearchResponse response = index.query("*", "", "u33d9m3d", "", 0, 10);
+		Assert.assertEquals(2, response.getHits().getTotalHits());
+	}
+
+	@Test
+	public void testLocationTwoPointsQuery() {
+		SearchResponse response = index.query("*", "", "52.5,13.416669 51.50853,-0.12574", "", 0, 10);
+		Assert.assertEquals(3, response.getHits().getTotalHits());
+		Set<String> identifiers = Stream.of(response.getHits().getHits())
+				.map(hit -> Json.parse(hit.getSourceAsString()).get("gndIdentifier").asText())
+				.collect(Collectors.toSet());
+		Assert.assertEquals(new HashSet<>(Arrays.asList("118820591", "4005728-8", "4074335-4")), identifiers);
+	}
+
+	@Test
+	public void testLocationPolygonQuery() {
+		SearchResponse response = index.query("*", "", "53.0,14.0 50.0,11.0 53.0,11.0", "", 0, 10);
+		Assert.assertEquals(3, response.getHits().getTotalHits());
+		Set<String> identifiers = Stream.of(response.getHits().getHits())
+				.map(hit -> Json.parse(hit.getSourceAsString()).get("gndIdentifier").asText())
+				.collect(Collectors.toSet());
+		Assert.assertEquals(new HashSet<>(Arrays.asList("118540238", "118820591", "4005728-8")), identifiers);
+	}
+
+	@Test
+	public void testLocationPolygonGeohashQuery() {
+		SearchResponse response = index.query("*", "", "u33vw u0zu6 u1rvd", "", 0, 10);
+		Assert.assertEquals(3, response.getHits().getTotalHits());
+		Set<String> identifiers = Stream.of(response.getHits().getHits())
+				.map(hit -> Json.parse(hit.getSourceAsString()).get("gndIdentifier").asText())
+				.collect(Collectors.toSet());
+		Assert.assertEquals(new HashSet<>(Arrays.asList("118540238", "118820591", "4005728-8")), identifiers);
+	}
+
+	@Test
+	public void testLocationCombinedWithQueryString() {
+		Assert.assertEquals(1, index.query("weizenbaum", "", "52.5,13.416669", "", 0, 10).getHits().getTotalHits());
+		Assert.assertEquals(0, index.query("weizenbaum", "", "51.50853,-0.12574", "", 0, 10).getHits().getTotalHits());
+	}
+
+	@Test
 	public void testDateQuery() {
 		Assert.assertEquals(17, index.query("dateOfBirth:*").getHits().getTotalHits());
 		Assert.assertEquals(5, index.query("dateOfBirth:[* TO 1750]").getHits().getTotalHits());
